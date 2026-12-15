@@ -335,6 +335,32 @@
   .btn-row{display:flex;gap:12px;}
   .btn-row .btn{width:auto;flex:1;}
 
+  /* ===== Results: price line ===== */
+  .result-price{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--color-text);padding-top:8px;border-top:1px dashed rgba(0,0,0,0.12);}
+  .result-price b{color:var(--color-primary-dark);}
+  .results-price-summary{margin:14px 0 6px;padding:14px 16px;border-radius:var(--radius-md);background:var(--color-bg);border:1px solid var(--color-border);}
+  .results-price-summary .rps-row{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:16px;color:var(--color-primary-dark);}
+  .results-price-summary .rps-sub{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:13px;font-weight:700;color:var(--color-primary);}
+  .results-price-summary .rps-note{margin-top:6px;font-size:12px;color:var(--color-text-muted);font-weight:600;}
+
+  /* ===== Sticky summary bar (mobile) ===== */
+  .summary-bar{display:none;}
+  @media (max-width:640px){
+    .summary-bar:not(.hidden){
+      display:flex;align-items:center;justify-content:space-between;gap:12px;
+      position:fixed;left:0;right:0;bottom:0;z-index:80;
+      background:linear-gradient(145deg, var(--color-primary), var(--color-primary-dark));
+      color:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+      box-shadow:0 -6px 18px rgba(0,0,0,0.22);
+    }
+    body.has-summary .wrap{padding-bottom:110px;}
+  }
+  .summary-bar .sb-dates{font-size:13px;font-weight:800;}
+  .summary-bar .sb-rooms{font-size:12px;opacity:.85;margin-top:2px;}
+  .summary-bar .sb-total{text-align:left;flex-shrink:0;}
+  .summary-bar .sb-total-label{font-size:11.5px;opacity:.85;}
+  .summary-bar .sb-total-val{font-size:17px;font-weight:800;color:var(--color-accent-light);}
+
   /* ===== Results ===== */
   .result-item{
     display:flex;
@@ -708,6 +734,7 @@
   <div class="card hidden" id="stepResults">
     <div class="section-title"><span class="badge-num">3</span> نتيجة التوافر</div>
     <div id="resultsContainer"></div>
+    <div id="resultsPriceSummary"></div>
     <div id="overallMsg" class="overall-msg"></div>
     <div class="btn-row">
       <button type="button" class="btn btn-ghost" id="btnBackToSearch">تعديل البحث</button>
@@ -820,6 +847,17 @@
 </div>
 
 <div id="toast-container"></div>
+
+<div class="summary-bar hidden" id="summaryBar" aria-live="polite">
+  <div class="sb-info">
+    <div class="sb-dates" id="sbDates">—</div>
+    <div class="sb-rooms" id="sbRooms">—</div>
+  </div>
+  <div class="sb-total">
+    <div class="sb-total-label" id="sbTotalLabel">الإجمالي</div>
+    <div class="sb-total-val" id="sbTotalVal">—</div>
+  </div>
+</div>
 
 <!-- ===== Firebase SDK ===== -->
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
@@ -1516,9 +1554,32 @@ function renderResults(results){
   container.innerHTML = '';
 
   let allOk = true;
+  const nightsList = getNightsInRange(state.searchArrival, state.searchDeparture);
+  let estTotal = 0, estFirst = 0, estMissing = false;
+
+  // إجمالي إقامة الغرفة (كل الليالي) لعدد أفراد معين، مع مراعاة الأسعار الموسمية
+  const stayTotal = (r, adults) => {
+    let sum = 0, first = null;
+    for(const n of nightsList){
+      const price = resolveNightPrice(r.seasonalPricing, r.priceSingle, r.priceDouble, adults, n);
+      if(price === null || price === undefined || isNaN(price)) return null;
+      if(first === null) first = price;
+      sum += price;
+    }
+    return { sum, first: first || 0 };
+  };
 
   results.forEach(r => {
     if(!r.ok) allOk = false;
+    const dbl = stayTotal(r, '2');
+    const sgl = stayTotal(r, '1');
+    if(dbl){ estTotal += dbl.sum; estFirst += dbl.first; } else { estMissing = true; }
+    const priceHtml = (dbl || sgl) ? `
+      <div class="result-price">
+        <span>🌙 إقامة ${nightsList.length} ${nightsList.length === 1 ? 'ليلة' : 'ليالي'}:</span>
+        ${dbl ? `<span>لشخصين <b>${dbl.sum} ج.م</b></span>` : ''}
+        ${sgl ? `<span>لشخص واحد <b>${sgl.sum} ج.م</b></span>` : ''}
+      </div>` : `<div class="result-price"><span>السعر غير محدد لهذه التركيبة</span></div>`;
     const item = document.createElement('div');
     item.className = 'result-item ' + (r.ok ? 'ok' : 'bad');
     item.innerHTML = `
@@ -1533,9 +1594,21 @@ function renderResults(results){
       <div class="result-status ${r.ok ? 'ok' : 'bad'}">
         ${r.ok ? '✓ متاح' : '✕ غير متاح'}
       </div>
+      ${priceHtml}
     `;
     container.appendChild(item);
   });
+
+  state.estTotal = estTotal;
+  state.estFirst = estFirst;
+  state.estMissing = estMissing;
+  const summaryEl = document.getElementById('resultsPriceSummary');
+  summaryEl.innerHTML = allOk ? `
+    <div class="results-price-summary">
+      <div class="rps-row"><span>${estMissing ? 'الإجمالي التقديري' : 'الإجمالي'}</span><span>${estTotal} ج.م${estMissing ? ' *' : ''}</span></div>
+      <div class="rps-sub"><span>قيمة الليلة الأولى (المطلوب تحويله)</span><span>${estFirst} ج.م</span></div>
+      <div class="rps-note">الحساب على أساس شخصين في كل غرفة، ويُحدَّد السعر النهائي حسب عدد الأفراد الذي تختاره في الخطوة التالية.${estMissing ? ' (* بعض الغرف بدون سعر محدد)' : ''}</div>
+    </div>` : '';
 
   const overall = document.getElementById('overallMsg');
   const continueBtn = document.getElementById('btnContinueBooking');
@@ -1557,7 +1630,34 @@ function showStep(stepId){
   ['stepSearch','stepResults','stepCustomer','stepConfirm','stepTrack'].forEach(id => {
     document.getElementById(id).classList.toggle('hidden', id !== stepId);
   });
+  state.currentStep = stepId;
+  updateSummaryBar();
   window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// شريط ملخص ثابت أسفل الشاشة (موبايل فقط): التواريخ + عدد الغرف + الإجمالي
+function updateSummaryBar(){
+  const bar = document.getElementById('summaryBar');
+  if(!bar) return;
+  const step = state.currentStep;
+  const results = state.searchResults || [];
+  const allOk = results.length > 0 && results.every(r => r.ok);
+  const show = (step === 'stepCustomer' || step === 'stepResults') && state.searchArrival && state.searchDeparture && allOk;
+  bar.classList.toggle('hidden', !show);
+  document.body.classList.toggle('has-summary', !!show);
+  if(!show) return;
+
+  const fmt = d => new Date(d + 'T00:00:00').toLocaleDateString('ar-EG', { day:'numeric', month:'short' });
+  const nights = getNightsInRange(state.searchArrival, state.searchDeparture).length;
+  const rooms = results.reduce((sum, r) => sum + (r.requested || 0), 0);
+  document.getElementById('sbDates').textContent = `${fmt(state.searchArrival)} ← ${fmt(state.searchDeparture)} (${nights} ${nights === 1 ? 'ليلة' : 'ليالي'})`;
+  document.getElementById('sbRooms').textContent = `${rooms} ${rooms === 1 ? 'غرفة' : 'غرف'}`;
+
+  const onCustomer = step === 'stepCustomer';
+  const incomplete = onCustomer ? state.totalPriceIncomplete : state.estMissing;
+  const total = onCustomer ? state.totalPrice : state.estTotal;
+  document.getElementById('sbTotalLabel').textContent = incomplete ? 'الإجمالي التقديري' : (onCustomer ? 'الإجمالي' : 'الإجمالي (لشخصين/غرفة)');
+  document.getElementById('sbTotalVal').textContent = `${total || 0} ج.م`;
 }
 
 /* =====================================================================
@@ -1817,6 +1917,7 @@ function updateTotalPrice(){
   state.totalPriceIncomplete = missingPrice;
   state.firstNightTotal = firstNightTotal;
   state.priceBreakdown = missingPrice ? [] : breakdown;
+  updateSummaryBar();
 
   const box = document.getElementById('totalPriceBox');
   if(box){
