@@ -2612,8 +2612,11 @@ async function removeOutOfOrder(key, oooId){
 function renderClosures(){
   const vTypes = allViewTypes();
 
+  // إخفاء فترات الإغلاق التى انقضت بالكامل (تاريخ النهاية قبل اليوم)
+  const todayS = todayStr();
   const entries = Object.entries(cache.closures || {})
     .map(([id, c]) => ({ id, ...c }))
+    .filter(c => (c.toDate || '') >= todayS)
     .sort((a,b) => (a.fromDate || '').localeCompare(b.fromDate || ''));
 
   const mobClosureHtml = entries.map(e => {
