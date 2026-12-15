@@ -1612,6 +1612,13 @@ function isSuiteRoomTypeName(roomTypeName){
   return (roomTypeName || '').includes('جناح');
 }
 
+function isCityViewName(viewName){
+  // السرير الكبير المزدوج غير متاح فى الغرف المطلة على المدينة (متاح فقط للمطلة على القناة).
+  // الكشف يعتمد على اسم الإطلالة (عربى أو إنجليزى).
+  const n = (viewName || '').toLowerCase();
+  return n.includes('city') || n.includes('مدينة') || n.includes('المدينة');
+}
+
 function renderRoomPreferenceBlocks(){
   const container = document.getElementById('roomPreferencesContainer');
   container.innerHTML = '';
@@ -1636,6 +1643,8 @@ function renderRoomPreferenceBlocks(){
       ? `${u.roomTypeName} — ${u.viewName} (غرفة ${u.indexInGroup} من ${u.groupTotal})`
       : `${u.roomTypeName} — ${u.viewName}`;
     const isSuite = isSuiteRoomTypeName(u.roomTypeName);
+    // الإطلالة على المدينة: لا يوجد سرير كبير مزدوج (إلا الأجنحة التى لا تتوفر فيها سريران منفصلان)
+    const noDoubleBed = isCityViewName(u.viewName) && !isSuite;
 
     const block = document.createElement('div');
     block.className = 'field room-pref-block';
@@ -1659,11 +1668,11 @@ function renderRoomPreferenceBlocks(){
       <div class="field" style="margin-bottom:10px;">
         <label>ترتيب السرير <span style="font-weight:400;color:var(--color-text-muted,#999);font-size:12px;">(حسب التوافر)</span></label>
         <div class="checkbox-row">
-          <input type="radio" name="prefBedConfig-${idx}" class="pref-bed-double" value="double" checked>
-          <label>سرير كبير مزدوج</label>
+          <input type="radio" name="prefBedConfig-${idx}" class="pref-bed-double" value="double" ${noDoubleBed ? 'disabled' : 'checked'}>
+          <label style="${noDoubleBed ? 'color:var(--color-text-muted,#999);' : ''}">سرير كبير مزدوج${noDoubleBed ? ' (متاح فقط للغرف المطلة على القناة)' : ''}</label>
         </div>
         <div class="checkbox-row">
-          <input type="radio" name="prefBedConfig-${idx}" class="pref-bed-twin" value="twin" ${isSuite ? 'disabled' : ''}>
+          <input type="radio" name="prefBedConfig-${idx}" class="pref-bed-twin" value="twin" ${isSuite ? 'disabled' : ''} ${noDoubleBed ? 'checked' : ''}>
           <label style="${isSuite ? 'color:var(--color-text-muted,#999);' : ''}">سريران منفصلان${isSuite ? ' (غير متاح فى الأجنحة)' : ''}</label>
         </div>
       </div>
