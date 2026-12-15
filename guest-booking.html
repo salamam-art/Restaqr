@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <link rel="icon" type="image/png" href="002.png">
 <title>Resta Booking</title>
 
@@ -789,7 +792,7 @@
     </div>
   </div>
 
-  <footer class="app-footer">جميع الحقوق محفوظة</footer>
+  <footer class="app-footer">جميع الحقوق محفوظة<div id="appVersionLabel" style="font-size:11px;opacity:.6;margin-top:4px;direction:ltr;"></div></footer>
 </div>
 
 <div id="toast-container"></div>
@@ -2287,6 +2290,33 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnTrackSearch').addEventListener('click', () => runTrackSearch());
   document.getElementById('btnBackFromTrack').addEventListener('click', () => showStep('stepSearch'));
 });
+</script>
+
+<script>
+/* =====================================================================
+   رقم الإصدار + التحديث التلقائي
+   ------------------------------------------------------------------
+   غيّر APP_VERSION عند كل تعديل جديد (مثال: 2026-12-15.2).
+   عند فتح الصفحة تقارن نفسها بآخر نسخة على السيرفر (بدون كاش)، ولو
+   الرقم مختلف تُعيد التحميل تلقائيا مرة واحدة فتظهر النسخة الجديدة.
+===================================================================== */
+const APP_VERSION = '2026-12-15.1';
+(function(){
+  const label = document.getElementById('appVersionLabel');
+  if(label) label.textContent = 'v' + APP_VERSION;
+  try{
+    fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' })
+      .then(r => r.text())
+      .then(html => {
+        const m = html.match(/const APP_VERSION = '([^']+)'/);
+        if(m && m[1] !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== m[1]){
+          sessionStorage.setItem('reloadedFor', m[1]);
+          location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));
+        }
+      })
+      .catch(() => {});
+  }catch(e){}
+})();
 </script>
 </body>
 </html>
