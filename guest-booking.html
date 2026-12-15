@@ -853,7 +853,9 @@ emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
 // تنسيق الغرف المطلوبة كنص مقروء للإيميل
 function formatRoomsForEmail(roomsObj){
   return Object.values(roomsObj)
-    .map(r => `${r.roomTypeName} - ${r.viewName} (${r.count})`)
+    // الإصلاح: القوس حول الرقم كان ينقلب فى الإيميل (2( ) بسبب اختلاط العربى/الإنجليزى.
+    // نستخدم "العدد: N" بدون أقواس + علامة عزل RTL (U+2067 … U+2069) لكل غرفة.
+    .map(r => `\u2067${r.roomTypeName} - ${r.viewName} — العدد: ${r.count}\u2069`)
     .join('، ');
 }
 
@@ -2300,7 +2302,7 @@ document.addEventListener('DOMContentLoaded', () => {
    عند فتح الصفحة تقارن نفسها بآخر نسخة على السيرفر (بدون كاش)، ولو
    الرقم مختلف تُعيد التحميل تلقائيا مرة واحدة فتظهر النسخة الجديدة.
 ===================================================================== */
-const APP_VERSION = '2026-12-15.1';
+const APP_VERSION = '2026-12-15.2';
 (function(){
   const label = document.getElementById('appVersionLabel');
   if(label) label.textContent = 'v' + APP_VERSION;
