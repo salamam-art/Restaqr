@@ -465,8 +465,15 @@
   }
   .cal-sel-actions{display:flex;flex-wrap:wrap;gap:8px;}
   @media (max-width:640px){
-    .cal-sel-toolbar{flex-direction:column;align-items:stretch;}
-    .cal-sel-actions .btn{flex:1 1 auto;}
+    .cal-sel-toolbar{flex-direction:column;align-items:stretch;gap:10px;padding:12px;}
+    .cal-sel-info{font-size:13px;}
+    /* flex-basis كان 260px فى الاتجاه العمودى = ارتفاع ضخم؛ نلغيه على الموبايل */
+    .cal-sel-controls{flex:0 0 auto;flex-direction:column;flex-wrap:nowrap;gap:8px;}
+    .cal-sel-controls select, .cal-sel-controls input{flex:0 0 auto;width:100%;min-width:0;height:40px;padding:0 12px;}
+    .cal-sel-controls select{padding-left:32px;}
+    .cal-sel-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+    .cal-sel-actions .btn{width:100%;padding:10px 6px;font-size:12.5px;white-space:nowrap;}
+    .cal-sel-actions #btnClearSelDays{grid-column:1 / -1;padding:8px 6px;}
   }
   .cal-cell .cal-day{font-weight:800;font-size:13px;color:var(--color-primary-dark);margin-bottom:4px;}
   .cal-cell .cal-line{display:flex;justify-content:space-between;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
